@@ -26,7 +26,6 @@ export function useDays(part) {
     }))
 
     try {
-      // Ambil study plan N3
       const { data: plan, error: planErr } = await supabase
         .from('study_plans')
         .select('id')
@@ -35,12 +34,8 @@ export function useDays(part) {
         .maybeSingle()
 
       if (planErr) throw planErr
+      if (!plan) throw new Error('Study plan N3 tidak ditemukan.')
 
-      if (!plan) {
-        throw new Error('Study plan N3 tidak ditemukan.')
-      }
-
-      // Ambil daftar hari dan jumlah materi
       const [
         { data: daysData, error: daysErr },
         { data: progress, error: progressErr }
@@ -51,6 +46,7 @@ export function useDays(part) {
             id,
             day_number,
             title,
+            is_review_day,
             study_day_kanji(count),
             study_day_vocabulary(count),
             study_day_grammar(count)
@@ -85,38 +81,39 @@ export function useDays(part) {
         (x) => !prog.get(x.id)?.completed_at
       )?.day_number ?? Infinity
 
-      // Bentuk daftar hari
-      const days = allDays
-        .map((x) => {
-          const pr = prog.get(x.id)
+      // Tampilkan seluruh Day 1–60
+      const days = allDays.map((x) => {
+        const pr = prog.get(x.id)
 
-          const count = (
+        const count = (
+          part === 'kanji'
+            ? x.study_day_kanji
+            : part === 'kotoba'
+              ? x.study_day_vocabulary
+              : x.study_day_grammar
+        )?.[0]?.count ?? 0
+
+        return {
+          id: x.id,
+          dayNumber: x.day_number,
+          title: x.title,
+          week: null,
+          count,
+          isReviewDay: x.is_review_day,
+          hasContent: count > 0,
+          started: !!pr,
+          dayDone: !!pr?.completed_at,
+
+          partDone:
             part === 'kanji'
-              ? x.study_day_kanji
+              ? !!pr?.kanji_completed
               : part === 'kotoba'
-                ? x.study_day_vocabulary
-                : x.study_day_grammar
-          )?.[0]?.count ?? 0
+                ? !!pr?.vocabulary_completed
+                : !!pr?.grammar_completed,
 
-          return {
-            id: x.id,
-            dayNumber: x.day_number,
-            week: null,
-            count,
-            started: !!pr,
-            dayDone: !!pr?.completed_at,
-
-            partDone:
-              part === 'kanji'
-                ? !!pr?.kanji_completed
-                : part === 'kotoba'
-                  ? !!pr?.vocabulary_completed
-                  : !!pr?.grammar_completed,
-
-            locked: x.day_number > firstOpen
-          }
-        })
-        .filter((x) => x.count > 0)
+          locked: x.day_number > firstOpen
+        }
+      })
 
       setState({
         loading: false,
@@ -125,6 +122,28 @@ export function useDays(part) {
         dueCount: 0,
         wrongCount: 0
       })
+
+    } catch (e) {
+      console.error('useDays error:', e)
+
+      setState((s) => ({
+        ...s,
+        loading: false,
+        error: 'Daftar materi gagal dimuat.'
+      }))
+    }
+  }, [userId, part])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  return {
+    ...state,
+    reload: load
+  }
+}
+
 
     } catch (e) {
       console.error('useDays error:', e)
