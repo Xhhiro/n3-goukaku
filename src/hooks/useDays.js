@@ -1,4 +1,4 @@
-```javascript
+
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
@@ -19,10 +19,32 @@ export function useDays(part) {
   const load = useCallback(async () => {
     if (!userId) return
 
-    setState((s) => ({ ...s, loading: true, error: '' }))
+    setState((s) => ({
+      ...s,
+      loading: true,
+      error: ''
+    }))
 
     try {
-      const [d, p] = await Promise.all([
+      // Ambil study plan N3
+      const { data: plan, error: planErr } = await supabase
+        .from('study_plans')
+        .select('id')
+        .eq('jlpt_level', 'N3')
+        .limit(1)
+        .maybeSingle()
+
+      if (planErr) throw planErr
+
+      if (!plan) {
+        throw new Error('Study plan N3 tidak ditemukan.')
+      }
+
+      // Ambil daftar hari dan jumlah materi
+      const [
+        { data: daysData, error: daysErr },
+        { data: progress, error: progressErr }
+      ] = await Promise.all([
         supabase
           .from('study_days')
           .select(`
@@ -33,6 +55,7 @@ export function useDays(part) {
             study_day_vocabulary(count),
             study_day_grammar(count)
           `)
+          .eq('study_plan_id', plan.id)
           .order('day_number', { ascending: true }),
 
         supabase
@@ -47,18 +70,23 @@ export function useDays(part) {
           .eq('user_id', userId)
       ])
 
-      if (d.error) throw d.error
-      if (p.error) throw p.error
+      if (daysErr) throw daysErr
+      if (progressErr) throw progressErr
+
+      const allDays = daysData ?? []
+      const allProgress = progress ?? []
 
       const prog = new Map(
-        (p.data ?? []).map((x) => [x.study_day_id, x])
+        allProgress.map((x) => [x.study_day_id, x])
       )
 
-      const firstOpen = (d.data ?? []).find(
+      // Hari pertama yang belum selesai
+      const firstOpen = allDays.find(
         (x) => !prog.get(x.id)?.completed_at
       )?.day_number ?? Infinity
 
-      const days = (d.data ?? [])
+      // Bentuk daftar hari
+      const days = allDays
         .map((x) => {
           const pr = prog.get(x.id)
 
@@ -99,7 +127,7 @@ export function useDays(part) {
       })
 
     } catch (e) {
-      console.error(e)
+      console.error('useDays error:', e)
 
       setState((s) => ({
         ...s,
@@ -113,6 +141,8 @@ export function useDays(part) {
     load()
   }, [load])
 
-  return { ...state, reload: load }
+  return {
+    ...state,
+    reload: load
+  }
 }
-```
