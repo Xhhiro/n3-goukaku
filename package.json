@@ -1,0 +1,35 @@
+{
+  "name": "n3-goukaku",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:logic": "node tests/logic-session.test.mjs && node tests/logic-bunpou.test.mjs",
+    "test:ui": "node tests/ui/run.mjs",
+    "test": "npm run test:logic && npm run test:ui",
+    "bootstrap": "node scripts/bootstrap.mjs",
+    "test:api": "bash tests/api/run.sh",
+    "test:sql": "bash tests/run-sql.sh"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.4",
+    "lucide-react": "^0.451.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.26.2"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^9.3.4",
+    "@testing-library/react": "^14.3.1",
+    "@vitejs/plugin-react": "^4.3.1",
+    "autoprefixer": "^10.4.20",
+    "jsdom": "^24.1.3",
+    "pg": "^8.23.1",
+    "postcss": "^8.4.47",
+    "tailwindcss": "^3.4.13",
+    "vite": "^5.4.8"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "N3 GOUKAKU",
+  "short_name": "N3 合格",
+  "description": "Belajar JLPT N3: Kanji, Kotoba, Bunpou dengan review harian.",
+  "lang": "id",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FAFAF7",
+  "theme_color": "#1B2A4A",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
