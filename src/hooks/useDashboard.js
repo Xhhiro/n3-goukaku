@@ -16,11 +16,15 @@ export function useDashboard() {
   const load = useCallback(async () => {
     if (!userId) return
     try {
-      // Rencana belajar yang sudah dipublikasikan admin
-      const { data: plan, error: planErr } = await supabase
-        .from('study_plans').select('id,name').eq('status', 'published')
-        .order('created_at', { ascending: true }).limit(1).maybeSingle()
-      if (planErr) throw planErr
+     // Rencana belajar yang tersedia
+const { data: plan, error: planErr } = await supabase
+  .from('study_plans')
+  .select('id, name')
+  .order('created_at', { ascending: true })
+  .limit(1)
+  .maybeSingle()
+
+if (planErr) throw planErr
 
       const nowIso = new Date().toISOString()
       const { count: dueCount, error: dueErr } = await supabase
