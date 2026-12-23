@@ -26,40 +26,90 @@ const { data: plan, error: planErr } = await supabase
 
 if (planErr) throw planErr
 
-      const nowIso = new Date().toISOString()
-      const { count: dueCount, error: dueErr } = await supabase
-        .from('daily_reviews').select('*', { count: 'exact', head: true })
-        .eq('user_id', userId).lte('due_at', nowIso)
-      if (dueErr) throw dueErr
+const nowIso = new Date().toISOString()
 
-      if (!plan) {
-        setState({ loading: false, error: '', data: { plan: null, days: [], completed: 0, today: null, dueCount: dueCount ?? 0 } })
-        return
-      }
+// Menghitung review yang sudah waktunya
+const { count: dueCount, error: dueErr } = await supabase
+  .from('daily_reviews')
+  .select('*', { count: 'exact', head: true })
+  .eq('user_id', userId)
+  .lte('due_at', nowIso)
 
-      const [{ data: days, error: daysErr }, { data: progress, error: progErr }] = await Promise.all([
-        supabase.from('study_days')
-          .select('id,day_number,day_in_week,day_type,title,study_weeks(week_number,title)')
-          .eq('plan_id', plan.id).eq('status', 'published').order('day_number'),
-        supabase.from('student_progress').select('study_day_id,completed_at').eq('user_id', userId),
-      ])
-      if (daysErr) throw daysErr
-      if (progErr) throw progErr
+// Jika tabel daily_reviews belum tersedia,
+// sementara gunakan jumlah 0.
+const safeDueCount = dueErr ? 0 : (dueCount ?? 0)
 
-      const doneIds = new Set((progress ?? []).filter((p) => p.completed_at).map((p) => p.study_day_id))
-      const completed = days.filter((d) => doneIds.has(d.id)).length
-      const todayDay = days.find((d) => !doneIds.has(d.id)) ?? null
+if (!plan) {
+  setState({
+    loading: false,
+    error: '',
+    data: {
+      plan: null,
+      days: [],
+      completed: 0,
+      today: null,
+      dueCount: safeDueCount
+    }
+  })
+  return
+}
 
-      let today = null
-      if (todayDay) {
-        const [kanji, kotoba, bunpou] = await Promise.all([
-          count('study_day_kanji', 'study_day_id', todayDay.id),
-          count('study_day_vocabulary', 'study_day_id', todayDay.id),
-          count('study_day_grammar', 'study_day_id', todayDay.id),
-        ])
-        today = { ...todayDay, counts: { kanji, kotoba, bunpou } }
-      }
+// Ambil daftar hari belajar
+const [
+  { data: days, error: daysErr },
+  { data: progress, error: progErr }
+] = await Promise.all([
+  supabase
+    .from('study_days')
+    .select(`
+      id,
+      day_number,
+      title,
+      description,
+      study_day_kanji(count),
+      study_day_vocabulary(count),
+      study_day_grammar(count)
+    `)
+    .eq('study_plan_id', plan.id)
+    .order('day_number', { ascending: true }),
 
+  supabase
+    .from('user_day_progress')
+    .select('study_day_id, completed_at')
+    .eq('user_id', userId)
+])
+
+if (daysErr) throw daysErr
+if (progErr) throw progErr
+
+const doneIds = new Set(
+  (progress ?? [])
+    .filter((p) => p.completed_at)
+    .map((p) => p.study_day_id)
+)
+
+const completed = (days ?? []).filter(
+  (d) => doneIds.has(d.id)
+).length
+
+const todayDay = (days ?? []).find(
+  (d) => !doneIds.has(d.id)
+) ?? null
+
+let today = null
+
+if (todayDay) {
+  const [kanji, kotoba, bunpou] = await Promise.all([
+    count('study_day_kanji', 'study_day_id', todayDay.id),
+    count('study_day_vocabulary', 'study_day_id', todayDay.id),
+    count('study_day_grammar', 'study_day_id', todayDay.id),
+  ])
+
+  today = {
+    ...todayDay,
+    counts: { kanji, kotoba, bunpou }
+  }
+}
       setState({ loading: false, error: '', data: { plan, days, completed, today, dueCount: dueCount ?? 0 } })
     } catch (e) {
       setState({ loading: false, error: 'Data belajar belum dapat dimuat. Coba muat ulang halaman.', data: null })
